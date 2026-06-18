@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SO Split Lines – SolarEdge</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root {
+  --se-red:#da2128;--se-red-dark:#b01a20;--se-red-light:#fdf0f0;
+  --se-black:#1a1a1a;--se-gray-100:#f7f6f4;--se-gray-200:#ebebeb;
+  --se-gray-400:#b0aeaa;--se-gray-600:#6b6966;
+  --se-success:#27662a;--se-success-light:#edf6ee;
+  --se-error:#a32d2d;--se-error-light:#fceaea;
+  --se-info:#185FA5;--se-info-light:#e6f1fb;
+  --se-warn:#e67e22;--se-warn-light:#fef5ec;
+  --se-purple:#7F77DD;--se-purple-light:#f0effc;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;
+  background-color:#1a2a3a;
+  background-image:linear-gradient(to bottom,rgba(10,20,35,0.62),rgba(10,20,35,0.55)),
+    url('https://images.unsplash.com/photo-1509391366360-2e959784a276?w=1600&q=80&auto=format&fit=crop');
+  background-size:cover;background-position:center;background-attachment:fixed;}
+.topbar{background:rgba(10,14,20,0.82);backdrop-filter:blur(8px);
+  border-bottom:1px solid rgba(255,255,255,0.08);padding:0 2rem;height:56px;
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.se-logo{display:flex;align-items:center;user-select:none}
+.se-logo-solar{font-size:21px;font-weight:700;color:#fff;font-family:Arial,sans-serif;letter-spacing:-0.5px}
+.se-logo-edge{font-size:21px;font-weight:700;color:#fff;background:var(--se-red);padding:1px 6px 2px;font-family:Arial,sans-serif;letter-spacing:-0.5px;border-radius:2px}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-title{font-size:13px;color:rgba(255,255,255,0.45);letter-spacing:.03em}
+.env-pill{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.05em;display:none}
+.env-pill.show-test{display:inline-block;background:var(--se-warn);color:#fff}
+.env-pill.show-prod{display:inline-block;background:var(--se-red);color:#fff}
+.page{max-width:900px;margin:0 auto;padding:2.5rem 1rem 4rem}
+.card{background:rgba(255,255,255,0.97);border-radius:12px;padding:1.25rem 1.5rem;margin-bottom:1rem;box-shadow:0 4px 24px rgba(0,0,0,0.18)}
+.card-header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.card-header i{font-size:16px;color:var(--se-red)}
+.section-title{font-size:11px;font-weight:700;color:var(--se-gray-600);text-transform:uppercase;letter-spacing:.08em}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-group{display:flex;flex-direction:column;gap:4px}
+.field-group label{font-size:12px;color:var(--se-gray-600);font-weight:600}
+input[type=text],input[type=password],input[type=number],select,textarea{
+  border:0.5px solid var(--se-gray-400);border-radius:7px;padding:7px 10px;
+  font-size:13px;background:#fff;color:var(--se-black);width:100%;font-family:inherit;
+  transition:box-shadow .15s,border-color .15s}
+input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 2px rgba(218,33,40,0.2);border-color:var(--se-red)}
+.env-selector{display:flex;gap:10px}
+.env-btn{flex:1;padding:11px 16px;border-radius:8px;border:1.5px solid var(--se-gray-200);background:#fff;cursor:pointer;transition:all .15s;text-align:left;display:flex;align-items:center;gap:10px}
+.env-btn:hover{border-color:var(--se-gray-400);background:var(--se-gray-100)}
+.env-btn.active-test{border-color:var(--se-warn);background:var(--se-warn-light)}
+.env-btn.active-prod{border-color:var(--se-red);background:var(--se-red-light)}
+.env-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.env-dot-prod{background:var(--se-red)}.env-dot-test{background:var(--se-warn)}
+.env-info{flex:1}
+.env-label{font-size:13px;font-weight:600;color:var(--se-black)}
+.env-url{font-size:11px;color:var(--se-gray-600);margin-top:1px;font-family:monospace}
+.env-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.05em}
+.env-badge-prod{background:var(--se-red);color:#fff}
+.env-badge-test{background:var(--se-warn);color:#fff}
+.prod-warning{display:none;align-items:center;gap:8px;background:var(--se-red-light);border:0.5px solid #f09595;border-radius:8px;padding:9px 12px;margin-top:10px;font-size:12px;color:var(--se-error)}
+.prod-warning.show{display:flex}
+.upload-area{border:2px dashed var(--se-gray-400);border-radius:8px;padding:1.25rem;text-align:center;cursor:pointer;transition:all .15s}
+.upload-area:hover{border-color:var(--se-red);background:var(--se-red-light)}
+.upload-area.loaded{border-color:var(--se-success);border-style:solid;background:var(--se-success-light)}
+.upload-area i{font-size:28px;color:var(--se-gray-400);display:block;margin-bottom:5px;transition:color .15s}
+.upload-area:hover i{color:var(--se-red)}
+.upload-area.loaded i{color:var(--se-success)}
+.upload-area p{font-size:13px;color:var(--se-gray-600)}
+.preview-table{width:100%;font-size:12px;border-collapse:collapse}
+.preview-table th{text-align:left;padding:6px 10px;font-weight:700;color:var(--se-gray-600);border-bottom:0.5px solid var(--se-gray-200);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.preview-table td{padding:6px 10px;border-bottom:0.5px solid var(--se-gray-200);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-table tr:last-child td{border-bottom:none}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px}
+.badge-pending{background:var(--se-gray-200);color:var(--se-gray-600)}
+.badge-running{background:var(--se-info-light);color:var(--se-info)}
+.badge-success{background:var(--se-success-light);color:var(--se-success)}
+.badge-error{background:var(--se-error-light);color:var(--se-error)}
+.badge-skip{background:var(--se-gray-200);color:var(--se-gray-400)}
+.badge-warn{background:var(--se-warn-light);color:var(--se-warn)}
+.btn-row{display:flex;gap:10px;align-items:center;margin-bottom:1rem;flex-wrap:wrap}
+.run-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 24px;background:var(--se-red);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s,transform .1s;box-shadow:0 2px 8px rgba(218,33,40,0.35)}
+.run-btn:hover{background:var(--se-red-dark)}
+.run-btn:active{transform:scale(.98)}
+.run-btn:disabled{background:var(--se-gray-400);box-shadow:none;cursor:not-allowed}
+.stop-btn{display:none;align-items:center;gap:6px;padding:10px 16px;background:#fff;color:var(--se-error);border:0.5px solid #f09595;border-radius:8px;font-size:13px;cursor:pointer}
+.stop-btn:hover{background:var(--se-error-light)}
+.export-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;background:#fff;color:var(--se-black);border:0.5px solid var(--se-gray-400);border-radius:7px;font-size:12px;cursor:pointer;transition:background .15s}
+.export-btn:hover{background:var(--se-gray-100)}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--se-gray-100);border-radius:8px;padding:10px 14px}
+.stat-label{font-size:11px;color:var(--se-gray-600);font-weight:600}
+.stat-val{font-size:22px;font-weight:700;margin-top:2px}
+.progress-bar{height:5px;background:var(--se-gray-200);border-radius:4px;overflow:hidden;margin:10px 0 4px}
+.progress-fill{height:100%;background:var(--se-red);border-radius:4px;transition:width .3s}
+.log-area{font-family:'SF Mono','Fira Mono',monospace;font-size:12px;max-height:300px;overflow-y:auto;background:var(--se-gray-100);border-radius:8px;padding:10px 14px;color:var(--se-gray-600);line-height:1.7}
+.log-success{color:var(--se-success)}.log-error{color:var(--se-error)}.log-info{color:var(--se-info)}
+.log-step{color:var(--se-purple);font-weight:600}.log-warn{color:var(--se-warn)}
+.divider{border:none;border-top:0.5px solid var(--se-gray-200);margin:12px 0}
+.results-table-wrap{overflow-x:auto;margin-top:12px}
+.results-table{width:100%;font-size:12px;border-collapse:collapse}
+.results-table th{text-align:left;padding:7px 10px;font-weight:700;color:var(--se-gray-600);border-bottom:1px solid var(--se-gray-200);font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:var(--se-gray-100)}
+.results-table td{padding:7px 10px;border-bottom:0.5px solid var(--se-gray-200);vertical-align:top}
+.results-table tr:last-child td{border-bottom:none}
+.msg-cell{max-width:300px;white-space:normal;word-break:break-word;font-size:11px;color:var(--se-gray-600)}
+@media(max-width:520px){.grid-2,.stats-grid,.env-selector{grid-template-columns:1fr;flex-direction:column}.topbar-title{display:none}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="se-logo">
+    <span class="se-logo-solar">solar</span><span class="se-logo-edge">edge</span>
+  </div>
+  <div class="topbar-right">
+    <span class="topbar-title">SO Split Lines</span>
+    <span class="env-pill" id="envPill"></span>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- ENVIRONMENT -->
+  <div class="card">
+    <div class="card-header"><i class="ti ti-server"></i><span class="section-title">Environment</span></div>
+    <div class="env-selector">
+      <button class="env-btn" id="btnTest" onclick="selectEnv('test')">
+        <div class="env-dot env-dot-test"></div>
+        <div class="env-info"><div class="env-label">Test</div><div class="env-url">fa-evzi-test-saasfaprod1.fa.ocs.oraclecloud.com</div></div>
+        <span class="env-badge env-badge-test">TEST</span>
+      </button>
+      <button class="env-btn" id="btnProd" onclick="selectEnv('prod')">
+        <div class="env-dot env-dot-prod"></div>
+        <div class="env-info"><div class="env-label">Production</div><div class="env-url">fa-evzi-prod-saasfaprod1.fa.ocs.oraclecloud.com</div></div>
+        <span class="env-badge env-badge-prod">PROD</span>
+      </button>
+    </div>
+    <div class="prod-warning" id="prodWarning">
+      <i class="ti ti-alert-triangle" style="font-size:16px;flex-shrink:0"></i>
+      <span>You are connected to <strong>Production</strong>. Changes are live and irreversible.</span>
+    </div>
+  </div>
+
+  <!-- AUTH -->
+  <div class="card">
+    <div class="card-header"><i class="ti ti-lock"></i><span class="section-title">Authentication</span></div>
+    <div class="grid-2">
+      <div class="field-group"><label>Username</label><input type="text" id="authUser" placeholder="username"/></div>
+      <div class="field-group"><label>Password</label><input type="password" id="authPass" placeholder="password"/></div>
+    </div>
+  </div>
+
+  <!-- CSV -->
+  <div class="card">
+    <div class="card-header"><i class="ti ti-file-spreadsheet"></i><span class="section-title">CSV File</span></div>
+    <div style="font-size:12px;color:var(--se-gray-600);margin-bottom:10px">
+      Required columns: <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">Order Number</code>
+      <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">Line Number</code>
+      <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">New Qty</code>
+      — optional: <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">New WH</code>
+      <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">New Shipping Method</code>
+      <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">New Supplier</code>
+      <code style="background:var(--se-gray-100);padding:1px 5px;border-radius:4px;font-size:11px">New Supplier Site</code>
+    </div>
+    <div style="font-size:11px;color:var(--se-gray-600);margin-bottom:10px;background:var(--se-info-light);border-radius:6px;padding:8px 10px">
+      <i class="ti ti-info-circle" style="font-size:13px;color:var(--se-info)"></i>
+      <strong>New Shipping Method</strong> format: <code style="font-size:11px">CARRIER MODE SERVICE_LEVEL</code> — e.g. <code style="font-size:11px">UPS LAND UPS_GROUND</code>
+    </div>
+    <div class="upload-area" id="dropZone" onclick="document.getElementById('csvFile').click()">
+      <i class="ti ti-upload" id="uploadIcon"></i>
+      <p id="uploadLabel">Click to upload CSV file</p>
+      <p style="font-size:11px;margin-top:3px;color:var(--se-gray-400)">Each row = one fulfillment line to split</p>
+      <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="handleCSV(event)"/>
+    </div>
+    <div id="csvPreview" style="display:none;margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:12px;color:var(--se-gray-600)" id="csvInfo"></span>
+        <button class="export-btn" onclick="clearCSV()" style="font-size:11px"><i class="ti ti-x" style="font-size:12px"></i> Clear</button>
+      </div>
+      <div style="overflow-x:auto"><table class="preview-table" id="previewTable"></table></div>
+    </div>
+  </div>
+
+  <!-- RUN -->
+  <div class="btn-row">
+    <button class="run-btn" id="runBtn" onclick="runAll()"><i class="ti ti-player-play"></i> Run Split</button>
+    <button class="stop-btn" id="stopBtn" onclick="stopRun()"><i class="ti ti-player-stop"></i> Stop</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="card" id="resultsCard" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="card-header" style="margin:0"><i class="ti ti-activity"></i><span class="section-title">Progress</span></div>
+      <span id="progressText" style="font-size:12px;color:var(--se-gray-600)">0 / 0</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-label">Total</div><div class="stat-val" id="statTotal">0</div></div>
+      <div class="stat"><div class="stat-label">Success</div><div class="stat-val" id="statOk" style="color:var(--se-success)">0</div></div>
+      <div class="stat"><div class="stat-label">Errors</div><div class="stat-val" id="statErr" style="color:var(--se-error)">0</div></div>
+      <div class="stat"><div class="stat-label">Remaining</div><div class="stat-val" id="statLeft">0</div></div>
+    </div>
+    <hr class="divider">
+    <div class="log-area" id="logArea"></div>
+    <hr class="divider">
+    <div class="results-table-wrap" id="resultsTableWrap" style="display:none">
+      <table class="results-table" id="resultsTable">
+        <thead><tr>
+          <th>Order</th><th>Line</th><th>Status</th><th>Message</th>
+        </tr></thead>
+        <tbody id="resultsTbody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="export-btn" onclick="exportResults()"><i class="ti ti-table-export" style="font-size:13px"></i> Export Results CSV</button>
+      <button class="export-btn" onclick="exportLog()"><i class="ti ti-download" style="font-size:13px"></i> Export Log</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const BASE_URLS = {
+  test: 'https://fa-evzi-test-saasfaprod1.fa.ocs.oraclecloud.com:443',
+  prod: 'https://fa-evzi-prod-saasfaprod1.fa.ocs.oraclecloud.com:443'
+};
+const API_BASE = '/fscmRestApi/resources/11.13.18.05';
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let csvRows = [], currentEnv = null, stopFlag = false, logLines = [], resultRows = [];
+
+// ── ENV ───────────────────────────────────────────────────────────────────────
+function selectEnv(env) {
+  currentEnv = env;
+  document.getElementById('btnTest').className = 'env-btn' + (env === 'test' ? ' active-test' : '');
+  document.getElementById('btnProd').className = 'env-btn' + (env === 'prod' ? ' active-prod' : '');
+  document.getElementById('prodWarning').className = 'prod-warning' + (env === 'prod' ? ' show' : '');
+  const pill = document.getElementById('envPill');
+  pill.textContent = env.toUpperCase();
+  pill.className = 'env-pill show-' + env;
+}
+
+function getBaseUrl() { return BASE_URLS[currentEnv] || ''; }
+
+function getAuthHeader() {
+  const u = document.getElementById('authUser').value;
+  const p = document.getElementById('authPass').value;
+  return 'Basic ' + btoa(u + ':' + p);
+}
+
+// ── CSV ───────────────────────────────────────────────────────────────────────
+function handleCSV(e) {
+  const file = e.target.files[0]; if (!file) return;
+  Papa.parse(file, { header: true, skipEmptyLines: true, complete: res => {
+    csvRows = res.data;
+    document.getElementById('csvInfo').textContent = csvRows.length + ' rows';
+    renderPreview();
+    document.getElementById('dropZone').classList.add('loaded');
+    document.getElementById('uploadIcon').className = 'ti ti-circle-check';
+    document.getElementById('uploadLabel').textContent = '✓ ' + file.name + '  —  ' + csvRows.length + ' rows';
+    document.getElementById('csvPreview').style.display = 'block';
+  }});
+}
+
+function renderPreview() {
+  const headers = Object.keys(csvRows[0] || {});
+  const t = document.getElementById('previewTable');
+  t.innerHTML = '<thead><tr>' + headers.map(h => `<th>${h}</th>`).join('') + '<th>Status</th></tr></thead><tbody>' +
+    csvRows.slice(0, 5).map((r, i) =>
+      '<tr>' + headers.map(h => `<td title="${r[h]||''}">${r[h]||'–'}</td>`).join('') +
+      `<td><span class="badge badge-pending" id="row-status-${i}">Pending</span></td></tr>`
+    ).join('') +
+    (csvRows.length > 5 ? `<tr><td colspan="${headers.length+1}" style="text-align:center;color:var(--se-gray-600);font-size:11px;padding:8px">…and ${csvRows.length-5} more</td></tr>` : '') +
+    '</tbody>';
+}
+
+function clearCSV() {
+  csvRows = [];
+  document.getElementById('csvPreview').style.display = 'none';
+  document.getElementById('dropZone').classList.remove('loaded');
+  document.getElementById('uploadIcon').className = 'ti ti-upload';
+  document.getElementById('uploadLabel').textContent = 'Click to upload CSV file';
+  document.getElementById('csvFile').value = '';
+}
+
+function setRowStatus(i, status) {
+  const el = document.getElementById('row-status-' + i); if (!el) return;
+  const map = {
+    pending: ['badge-pending','Pending'], running: ['badge-running','Running…'],
+    success: ['badge-success','✓ Success'], error: ['badge-error','✗ Error'],
+    skip: ['badge-skip','Skipped']
+  };
+  const [cls, text] = map[status] || map.pending;
+  el.className = 'badge ' + cls; el.textContent = text;
+}
+
+// ── LOG ───────────────────────────────────────────────────────────────────────
+function log(msg, type = '') {
+  const ts = new Date().toLocaleTimeString('en-GB');
+  logLines.push({ ts, msg, type });
+  const el = document.getElementById('logArea');
+  const div = document.createElement('div'); if (type) div.className = 'log-' + type;
+  div.textContent = `[${ts}] ${msg}`; el.appendChild(div); el.scrollTop = el.scrollHeight;
+}
+
+function updateStats(total, ok, err) {
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statOk').textContent = ok;
+  document.getElementById('statErr').textContent = err;
+  document.getElementById('statLeft').textContent = total - ok - err;
+  document.getElementById('progressFill').style.width = total ? Math.round(((ok + err) / total) * 100) + '%' : '0%';
+  document.getElementById('progressText').textContent = (ok + err) + ' / ' + total;
+}
+
+// ── API HELPERS ───────────────────────────────────────────────────────────────
+async function apiFetch(path, options = {}) {
+  const url = getBaseUrl() + path;
+  const res = await fetch(url, {
+    ...options,
+    headers: { 'Authorization': getAuthHeader(), 'Content-Type': 'application/json', ...(options.headers || {}) }
+  });
+  const text = await res.text();
+  let parsed = null;
+  try { parsed = JSON.parse(text); } catch(e) {}
+  return { ok: res.ok, status: res.status, data: parsed, raw: text };
+}
+
+async function poll(path, timeout = 120000, interval = 3000) {
+  // Polls GET {path} until ProcessStatus is no longer IN_PROGRESS / IN_PROGRESS_WITH_ERRORS
+  // Returns the final data object
+  const start = Date.now();
+  const inProgressStatuses = ['IN_PROGRESS', 'IN_PROGRESS_WITH_ERRORS', 'PROCESSING', 'SUBMITTED'];
+  while (true) {
+    if (stopFlag) throw new Error('Stopped by user');
+    if (Date.now() - start > timeout) throw new Error('Timeout after ' + (timeout/1000) + 's');
+    const r = await apiFetch(path);
+    if (!r.ok) throw new Error('Poll failed: ' + r.status + ' ' + r.raw.slice(0, 200));
+    const s = r.data?.ProcessStatus || r.data?.StatusCode || '';
+    const elapsed = Math.round((Date.now() - start) / 1000);
+    log(`    [${elapsed}s] ProcessStatus = ${s}`);
+    if (!inProgressStatuses.includes(s)) {
+      // Done (COMPLETE, ERROR, FAIL, or any other terminal)
+      return r.data;
+    }
+    await sleep(interval);
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── STEP 1: GET order lines ───────────────────────────────────────────────────
+async function getOrderLines(orderNumber) {
+  const path = `${API_BASE}/salesOrdersForOrderHub?finder=findByOrderNumber;OrderNumber=${encodeURIComponent(orderNumber)}&q=StatusCode='OPEN'&expand=lines`;
+  const r = await apiFetch(path);
+  if (!r.ok) throw new Error(`GET order failed: ${r.status}`);
+  const items = r.data?.items || [];
+  if (!items.length) throw new Error(`Order ${orderNumber} not found or not OPEN`);
+  const lines = items[0]?.lines || [];
+  // build map: DisplayLineNumber -> line object
+  const map = {};
+  for (const l of lines) {
+    if (l.DisplayLineNumber) map[l.DisplayLineNumber] = l;
+  }
+  return map;
+}
+
+// ── STEP 2: UNSCHEDULE ALL (lines that need it) ───────────────────────────────
+async function unscheduleLines(fulfillLineIds) {
+  if (!fulfillLineIds.length) return null;
+  log(`  Unscheduling ${fulfillLineIds.length} line(s)...`, 'info');
+  const body = {
+    ActionCode: 'ORA_FOM_UNSCHEDULE_LINE',
+    requests: fulfillLineIds.map(id => ({ FulfillLineId: id }))
+  };
+  const r = await apiFetch(`${API_BASE}/salesOrderActionRequests`, {
+    method: 'POST',
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(`Unschedule failed: ${r.status} ${r.raw.slice(0,200)}`);
+  const actionId = r.data?.ActionRequestId;
+  if (!actionId) throw new Error('No ActionRequestId from unschedule');
+  log(`  Unschedule ActionRequestId: ${actionId} — polling...`, 'info');
+
+  // Poll status
+  const finalData = await poll(`${API_BASE}/salesOrderActionRequests/${actionId}`);
+  const ps = finalData?.ProcessStatus || '';
+  const failed = finalData?.TotalFailed || 0;
+  const passed = finalData?.TotalPassed || 0;
+  if (ps === 'ERROR' || ps === 'FAIL') throw new Error(`Unschedule terminal error: ${ps}`);
+  log(`  Unschedule done — passed=${passed}, failed=${failed}`, failed > 0 ? 'warn' : 'success');
+
+  // Check for "change request in progress" errors
+  const lineResults = await apiFetch(
+    `${API_BASE}/salesOrderActionRequests/${actionId}/child/requests?fields=FulfillLineId,OutcomeCode,StatusCode,SummaryMessageText,RequestStatus&onlyData=true&limit=500`
+  );
+  const items = lineResults.data?.items || [];
+  const stuck = items.filter(i =>
+    i.SummaryMessageText && i.SummaryMessageText.includes('change request is in progress')
+  );
+  if (stuck.length) {
+    log(`  ${stuck.length} line(s) stuck in change request — retrying unschedule...`, 'warn');
+    const retryIds = stuck.map(i => i.FulfillLineId);
+    await unscheduleLines(retryIds); // recursive retry
+  }
+  return items;
+}
+
+// ── STEP 3: SPLIT ─────────────────────────────────────────────────────────────
+async function splitLines(splitPayload) {
+  log(`  Sending splitFulfillmentLine (${splitPayload.length / 2} split(s))...`, 'info');
+  const body = {
+    processRequestOfflineAfter: 240,
+    splitFulfillmentLineRequest: splitPayload
+  };
+  const r = await apiFetch(
+    `${API_BASE}/salesOrdersForOrderHub/action/splitFulfillmentLine`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/vnd.oracle.adf.action+json' },
+      body: JSON.stringify(body)
+    }
+  );
+  if (!r.ok) throw new Error(`Split failed: ${r.status} ${r.raw.slice(0,300)}`);
+  return r.data?.result || [];
+}
+
+// ── STEP 4: UNSCHEDULE NEW LINES ──────────────────────────────────────────────
+async function unscheduleNewLines(splitResults, splitPayload) {
+  // Find new FulfillLineIds for lines that had WH/Shipping/Supplier changes
+  const newLineIds = [];
+  for (const req of splitPayload) {
+    if (!req.SplitFromFlineId) continue;
+    const hasChange = req.FulfillmentOrganizationCode !== undefined ||
+                      req.ShippingCarrier !== undefined ||
+                      req.SupplierName !== undefined;
+    if (!hasChange) continue;
+    const newLine = splitResults.find(r => r.SplitFromFlineId == req.SplitFromFlineId);
+    if (newLine?.FulfillLineId) newLineIds.push(newLine.FulfillLineId);
+  }
+  if (!newLineIds.length) return;
+  log(`  Unscheduling ${newLineIds.length} new split line(s)...`, 'info');
+  await unscheduleLines(newLineIds);
+}
+
+// ── STEP 5: SCHEDULE ALL ──────────────────────────────────────────────────────
+async function scheduleLines(fulfillLineIds) {
+  if (!fulfillLineIds.length) return;
+  log(`  Scheduling ${fulfillLineIds.length} line(s)...`, 'info');
+  const body = {
+    ActionCode: 'ORA_FOM_SCHEDULE_LINE',
+    requests: fulfillLineIds.map(id => ({ FulfillLineId: id }))
+  };
+  const r = await apiFetch(`${API_BASE}/salesOrderActionRequests`, {
+    method: 'POST',
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(`Schedule failed: ${r.status} ${r.raw.slice(0,200)}`);
+  const actionId = r.data?.ActionRequestId;
+  if (!actionId) throw new Error('No ActionRequestId from schedule');
+  log(`  Schedule ActionRequestId: ${actionId} — polling...`, 'info');
+
+  const finalSched  = await poll(`${API_BASE}/salesOrderActionRequests/${actionId}`);
+  const schedFailed = finalSched?.TotalFailed || 0;
+  const schedPassed = finalSched?.TotalPassed || 0;
+  log(`  Schedule done — passed=${schedPassed}, failed=${schedFailed}`, schedFailed > 0 ? 'warn' : 'success');
+
+  // Fetch per-line results for errors
+  if (schedFailed > 0) {
+    const lineRes = await apiFetch(
+      `${API_BASE}/salesOrderActionRequests/${actionId}/child/requests?fields=FulfillLineId,OutcomeCode,RequestStatus,SummaryMessageText&onlyData=true&limit=500`
+    );
+    const items = lineRes.data?.items || [];
+    for (const item of items) {
+      if (item.OutcomeCode === 'ERROR' || item.RequestStatus === 'FAILED') {
+        log(`    FulfillLineId ${item.FulfillLineId}: ${item.SummaryMessageText || 'Schedule failed'}`, 'error');
+      }
+    }
+  }
+}
+
+// ── BUILD SPLIT PAYLOAD ───────────────────────────────────────────────────────
+function buildSplitPayload(csvRow, fusionLine) {
+  const newQty = parseFloat(csvRow['New Qty'] || csvRow['New_Qty'] || csvRow['New Quantity'] || '');
+  const origQty = parseFloat(fusionLine.OrderedQuantity || 0);
+  const remainQty = origQty - newQty;
+
+  const schedShip   = fusionLine.ScheduleShipDate;
+  const schedArr    = fusionLine.ScheduleArrivalDate;
+  const reqShip     = fusionLine.RequestedShipDate;
+  const reqArr      = fusionLine.RequestedArrivalDate;
+
+  const newWH       = (csvRow['New WH'] || csvRow['New_WH'] || '').trim();
+  const newShipping = (csvRow['New Shipping Method'] || csvRow['New_Shipping_Method'] || '').trim();
+  const newSupplier = (csvRow['New Supplier'] || csvRow['New_Supplier'] || '').trim();
+  const newSupSite  = (csvRow['New Supplier Site'] || csvRow['New_Supplier_Site'] || '').trim();
+
+  // Parse shipping: "CARRIER MODE SERVICE_LEVEL"
+  let shippingCarrier = '', shippingMode = '', shippingLevel = '';
+  if (newShipping) {
+    const parts = newShipping.split(' ');
+    shippingCarrier = parts[0] || '';
+    shippingMode    = parts[1] || '';
+    shippingLevel   = parts.slice(2).join(' ') || '';
+  }
+
+  // ── Original line ──
+  const origLine = { FulfillLineId: fusionLine.FulfillLineId, OrderedQty: String(remainQty) };
+  if (schedShip)  origLine.ScheduleShipDateTime    = schedShip;
+  if (schedArr)   origLine.ScheduleArrivalDateTime = schedArr;
+  if (reqShip)    origLine.RequestedShipDate        = reqShip;
+  if (reqArr)     origLine.RequestedArrivalDate     = reqArr;
+
+  // ── New (split) line ──
+  const newLine = {
+    SplitFromFlineId: fusionLine.FulfillLineId,
+    FulfillInstanceId: 1,
+    OrderedQty: String(newQty)
+  };
+  if (reqShip) newLine.RequestedShipDate     = reqShip;
+  if (reqArr)  newLine.RequestedArrivalDate  = reqArr;
+
+  if (newWH)       newLine.FulfillmentOrganizationCode = newWH;
+
+  // Shipping logic: if WH set but no Shipping Method → clear shipping
+  if (newWH && !newShipping) {
+    newLine.ShippingCarrier      = '';
+    newLine.ShippingMode         = '';
+    newLine.ShippingServiceLevel = '';
+  } else if (newShipping) {
+    newLine.ShippingCarrier      = shippingCarrier;
+    newLine.ShippingMode         = shippingMode;
+    newLine.ShippingServiceLevel = shippingLevel;
+  }
+
+  if (newSupplier) newLine.SupplierName     = newSupplier;
+  if (newSupSite)  newLine.SupplierSiteName = newSupSite;
+
+  return [origLine, newLine];
+}
+
+// ── MAIN RUN ──────────────────────────────────────────────────────────────────
+async function runAll() {
+  if (!csvRows.length) { alert('Please upload a CSV file first.'); return; }
+  if (!currentEnv)     { alert('Please select an environment.'); return; }
+  const user = document.getElementById('authUser').value;
+  const pass = document.getElementById('authPass').value;
+  if (!user || !pass)  { alert('Please enter credentials.'); return; }
+
+  if (currentEnv === 'prod') {
+    if (!confirm(`⚠️ PRODUCTION\n\n${csvRows.length} row(s) will be processed. This will split fulfillment lines in Production. Continue?`)) return;
+  }
+
+  // Init
+  stopFlag = false; logLines = []; resultRows = [];
+  document.getElementById('logArea').innerHTML = '';
+  document.getElementById('resultsTbody').innerHTML = '';
+  document.getElementById('resultsTableWrap').style.display = 'none';
+  document.getElementById('resultsCard').style.display = 'block';
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('stopBtn').style.display = 'inline-flex';
+  updateStats(csvRows.length, 0, 0);
+
+  log(`Starting — ${csvRows.length} row(s) [${currentEnv.toUpperCase()}]`, 'info');
+
+  // ── Phase 1: Validate & fetch all order data ──────────────────────────────
+  // Group rows by order number
+  const orderGroups = {};
+  for (const row of csvRows) {
+    const on = String(row['Order Number'] || row['Order_Number'] || '').trim();
+    if (!orderGroups[on]) orderGroups[on] = [];
+    orderGroups[on].push(row);
+  }
+
+  // Fetch lines for each distinct order
+  const orderLineMap = {}; // orderNumber -> { DisplayLineNumber -> fusion line }
+  log(`Fetching data for ${Object.keys(orderGroups).length} distinct order(s)...`, 'info');
+  for (const orderNum of Object.keys(orderGroups)) {
+    if (stopFlag) break;
+    try {
+      log(`  GET order ${orderNum}...`);
+      orderLineMap[orderNum] = await getOrderLines(orderNum);
+      log(`  Found ${Object.keys(orderLineMap[orderNum]).length} fulfill line(s)`, 'success');
+    } catch(e) {
+      log(`  ERROR fetching order ${orderNum}: ${e.message}`, 'error');
+      // Mark all rows for this order as failed
+      for (const row of orderGroups[orderNum]) {
+        row.__error = `Order fetch failed: ${e.message}`;
+      }
+    }
+  }
+
+  // ── Phase 2: Validate each row ────────────────────────────────────────────
+  const validRows = []; // rows that pass validation
+  for (let i = 0; i < csvRows.length; i++) {
+    const row = csvRows[i];
+    const orderNum  = String(row['Order Number'] || row['Order_Number'] || '').trim();
+    const lineNum   = String(row['Line Number']  || row['Line_Number']  || '').trim();
+    const newQtyStr = String(row['New Qty'] || row['New_Qty'] || row['New Quantity'] || '').trim();
+
+    setRowStatus(i, 'running');
+
+    if (row.__error) {
+      row.__rowError = row.__error;
+      setRowStatus(i, 'error');
+      continue;
+    }
+
+    const lineMap = orderLineMap[orderNum] || {};
+    const fusionLine = lineMap[lineNum];
+
+    if (!fusionLine) {
+      row.__rowError = `Line ${lineNum} not found in order ${orderNum}`;
+      setRowStatus(i, 'error');
+      log(`  Row ${i+1}: ${row.__rowError}`, 'error');
+      continue;
+    }
+
+    const newQty  = parseFloat(newQtyStr);
+    const origQty = parseFloat(fusionLine.OrderedQuantity || 0);
+
+    if (!newQtyStr || isNaN(newQty)) {
+      row.__rowError = 'New Qty is missing or not a number';
+      setRowStatus(i, 'error');
+      log(`  Row ${i+1}: ${row.__rowError}`, 'error');
+      continue;
+    }
+    if (newQty <= 0) {
+      row.__rowError = 'New Qty must be greater than 0';
+      setRowStatus(i, 'error');
+      log(`  Row ${i+1}: ${row.__rowError}`, 'error');
+      continue;
+    }
+    if (newQty >= origQty) {
+      row.__rowError = `New Qty (${newQty}) must be less than original ordered qty (${origQty})`;
+      setRowStatus(i, 'error');
+      log(`  Row ${i+1}: ${row.__rowError}`, 'error');
+      continue;
+    }
+
+    row.__fusionLine = fusionLine;
+    row.__rowIndex   = i;
+    validRows.push(row);
+    setRowStatus(i, 'pending');
+    log(`  Row ${i+1}: Order ${orderNum} Line ${lineNum} — valid (origQty=${origQty}, newQty=${newQty})`, 'success');
+  }
+
+  log(`Validation complete — ${validRows.length} valid, ${csvRows.length - validRows.length} errors`, 'info');
+
+  if (!validRows.length) {
+    log('No valid rows to process.', 'warn');
+    finalize();
+    return;
+  }
+
+  // ── Phase 3: Unschedule lines that need it ────────────────────────────────
+  // Lines needing unschedule: STATUS_CODE not SCH_MANUAL and not UNSCHEDULED
+  const toUnschedule = validRows.filter(r => {
+    const sc = r.__fusionLine.StatusCode;
+    return sc !== 'SCH_MANUAL' && sc !== 'UNSCHEDULED';
+  });
+
+  if (toUnschedule.length && !stopFlag) {
+    log(`\nUnscheduling ${toUnschedule.length} line(s)...`, 'step');
+    try {
+      await unscheduleLines(toUnschedule.map(r => r.__fusionLine.FulfillLineId));
+    } catch(e) {
+      log(`Unschedule error: ${e.message}`, 'error');
+      // Mark all rows that were being unscheduled as failed
+      for (const row of toUnschedule) {
+        row.__rowError = `Unschedule failed: ${e.message}`;
+        setRowStatus(row.__rowIndex, 'error');
+      }
+      // Remove from valid rows
+      validRows.length = 0;
+      for (const row of csvRows) { if (!row.__rowError) validRows.push(row); }
+    }
+  }
+
+  // Re-filter valid rows after unschedule errors
+  const stillValid = validRows.filter(r => !r.__rowError);
+  if (!stillValid.length) { finalize(); return; }
+
+  // ── Phase 4: Build and send split payload ─────────────────────────────────
+  if (stopFlag) { finalize(); return; }
+  log(`\nBuilding split payload for ${stillValid.length} row(s)...`, 'step');
+
+  const splitPayload = [];
+  for (const row of stillValid) {
+    const pair = buildSplitPayload(row, row.__fusionLine);
+    row.__splitPayloadPair = pair;
+    splitPayload.push(...pair);
+  }
+
+  log(`Sending splitFulfillmentLine (${splitPayload.length / 2} split(s))...`, 'info');
+  let splitResults = [];
+  try {
+    splitResults = await splitLines(splitPayload);
+    log(`Split response received — ${splitResults.length} result(s)`, 'success');
+  } catch(e) {
+    log(`Split API error: ${e.message}`, 'error');
+    for (const row of stillValid) {
+      row.__rowError = `Split failed: ${e.message}`;
+      setRowStatus(row.__rowIndex, 'error');
+    }
+    finalize(); return;
+  }
+
+  // Map split results back to rows
+  for (const row of stillValid) {
+    const origFulfillLineId = row.__fusionLine.FulfillLineId;
+    // Find the new line result (has SplitFromFlineId)
+    const newLineResult = splitResults.find(r => String(r.SplitFromFlineId) === String(origFulfillLineId));
+    const origLineResult = splitResults.find(r => String(r.FulfillLineId) === String(origFulfillLineId) && !r.SplitFromFlineId);
+
+    if (newLineResult?.RequestStatus === 'ERROR') {
+      row.__rowError = newLineResult.Message || 'Split ERROR';
+      setRowStatus(row.__rowIndex, 'error');
+      log(`  Row ${row.__rowIndex+1}: Split ERROR — ${row.__rowError}`, 'error');
+    } else if (origLineResult?.RequestStatus === 'ERROR') {
+      row.__rowError = origLineResult.Message || 'Split ERROR on original line';
+      setRowStatus(row.__rowIndex, 'error');
+      log(`  Row ${row.__rowIndex+1}: Split ERROR — ${row.__rowError}`, 'error');
+    } else {
+      row.__newFulfillLineId = newLineResult?.FulfillLineId;
+      log(`  Row ${row.__rowIndex+1}: Split ${newLineResult?.RequestStatus || 'PROCESSING'} — new FulfillLineId: ${row.__newFulfillLineId}`, 'success');
+    }
+  }
+
+  // ── Phase 5: Unschedule new lines (if WH/Shipping/Supplier changed) ────────
+  if (stopFlag) { finalize(); return; }
+  const splitOk = stillValid.filter(r => !r.__rowError && r.__newFulfillLineId);
+  const toUnscheduleNew = splitOk.filter(r => {
+    const newWH       = (r['New WH'] || r['New_WH'] || '').trim();
+    const newShipping = (r['New Shipping Method'] || r['New_Shipping_Method'] || '').trim();
+    const newSupplier = (r['New Supplier'] || r['New_Supplier'] || '').trim();
+    return newWH || newShipping || newSupplier;
+  });
+
+  if (toUnscheduleNew.length) {
+    log(`\nUnscheduling ${toUnscheduleNew.length} new split line(s)...`, 'step');
+    try {
+      await unscheduleLines(toUnscheduleNew.map(r => r.__newFulfillLineId));
+    } catch(e) {
+      log(`Unschedule new lines error: ${e.message}`, 'error');
+      for (const row of toUnscheduleNew) {
+        row.__rowError = `Unschedule new line failed: ${e.message}`;
+        setRowStatus(row.__rowIndex, 'error');
+      }
+    }
+  }
+
+  // ── Phase 6: Schedule all lines ──────────────────────────────────────────
+  if (stopFlag) { finalize(); return; }
+  const allToSchedule = [];
+  for (const row of splitOk) {
+    if (row.__rowError) continue;
+    allToSchedule.push(row.__fusionLine.FulfillLineId); // original
+    if (row.__newFulfillLineId) allToSchedule.push(row.__newFulfillLineId); // new
+  }
+
+  if (allToSchedule.length) {
+    log(`\nScheduling ${allToSchedule.length} line(s)...`, 'step');
+    try {
+      await scheduleLines(allToSchedule);
+    } catch(e) {
+      log(`Schedule error: ${e.message}`, 'error');
+      // Non-fatal — log but don't fail rows
+    }
+  }
+
+  // ── Final: mark remaining as success ─────────────────────────────────────
+  for (const row of splitOk) {
+    if (!row.__rowError) setRowStatus(row.__rowIndex, 'success');
+  }
+
+  finalize();
+}
+
+function finalize() {
+  let ok = 0, err = 0;
+  for (const row of csvRows) {
+    if (row.__rowError) err++; else ok++;
+  }
+  updateStats(csvRows.length, ok, err);
+  log(`\nCompleted: ${ok} success, ${err} errors.`, ok === csvRows.length ? 'success' : 'info');
+
+  // Build results table
+  const tbody = document.getElementById('resultsTbody');
+  tbody.innerHTML = '';
+  for (const row of csvRows) {
+    const on  = row['Order Number'] || row['Order_Number'] || '';
+    const ln  = row['Line Number']  || row['Line_Number']  || '';
+    const ok  = !row.__rowError;
+    const tr  = document.createElement('tr');
+    tr.innerHTML = `<td>${on}</td><td>${ln}</td>
+      <td><span class="badge ${ok ? 'badge-success' : 'badge-error'}">${ok ? '✓ SUCCESS' : '✗ ERROR'}</span></td>
+      <td class="msg-cell">${row.__rowError || ''}</td>`;
+    tbody.appendChild(tr);
+    resultRows.push({ 'Order Number': on, 'Line Number': ln, Status: ok ? 'SUCCESS' : 'ERROR', Message: row.__rowError || '' });
+  }
+  document.getElementById('resultsTableWrap').style.display = 'block';
+
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('stopBtn').style.display = 'none';
+}
+
+function stopRun() { stopFlag = true; log('Stop requested...', 'warn'); }
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportResults() {
+  if (!resultRows.length) { alert('No results to export.'); return; }
+  const keys = ['Order Number', 'Line Number', 'Status', 'Message'];
+  const esc = v => { const s = String(v ?? ''); return s.includes(',') || s.includes('"') || s.includes('\n') ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = [keys.join(','), ...resultRows.map(r => keys.map(k => esc(r[k])).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `split_results_${currentEnv}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+
+function exportLog() {
+  const blob = new Blob([logLines.map(l => `[${l.ts}] ${l.msg}`).join('\n')], { type: 'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `split_log_${currentEnv||'unknown'}_${new Date().toISOString().slice(0,10)}.txt`; a.click();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+selectEnv('test');
+</script>
+</body>
+</html>
